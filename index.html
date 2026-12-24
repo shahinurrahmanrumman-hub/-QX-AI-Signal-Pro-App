@@ -69,10 +69,11 @@ li{padding:8px;border-bottom:1px solid #293653}
 const WORKER_URL = "https://wild-limit-8041.shahinurrahmanrumman.workers.dev";
 
 async function makeSignal() {
-  const market = document.getElementById("market").value;
+    const market = document.getElementById("market").value;
   const pair = document.getElementById("pair").value;
   const expiry = document.getElementById("expiry").value;
   const interval = expiry.includes("5") ? "5min" : "1min";
+
 
   const signalEl = document.getElementById("signal");
   const statusEl = document.getElementById("status");
