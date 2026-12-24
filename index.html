@@ -66,12 +66,48 @@ li{padding:8px;border-bottom:1px solid #293653}
 </div>
 
 <script>
-function makeSignal(){
-document.getElementById('signal').textContent='NO LIVE DATA';
-document.getElementById('status').textContent=
-'বিশ্বস্ত মার্কেট ডেটা পাওয়া যায়নি। তাই CALL বা PUT তৈরি করা হয়নি।';
-document.getElementById('entry').textContent=new Date().toLocaleTimeString();
+const WORKER_URL = "https://wild-limit-8041.shahinurrahmanrumman.workers.dev";
+
+async function makeSignal() {
+  const market = document.getElementById("market").value;
+  const pair = document.getElementById("pair").value;
+  const expiry = document.getElementById("expiry").value;
+  const interval = expiry.includes("5") ? "5min" : "1min";
+
+  const signalEl = document.getElementById("signal");
+  const statusEl = document.getElementById("status");
+  const entryEl = document.getElementById("entry");
+  const historyEl = document.getElementById("history");
+
+  signalEl.textContent = "LOADING...";
+  statusEl.textContent = "লাইভ ডেটা আনা হচ্ছে...";
+
+  try {
+    const url = `${WORKER_URL}/?symbol=${encodeURIComponent(pair)}&interval=${interval}`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    if (!data || data.status === "error" || !Array.isArray(data.values) || data.values.length < 2) {
+      signalEl.textContent = "NO LIVE DATA";
+      statusEl.textContent = "বিশ্বস্ত মার্কেট ডেটা পাওয়া যায়নি। তাই CALL বা PUT তৈরি করা হয়নি।";
+      return;
+    }
+
+    const latest = parseFloat(data.values[0].close);
+    const prev = parseFloat(data.values[1].close);
+    const direction = latest >= prev ? "CALL" : "PUT";
+
+    signalEl.textContent = `${direction} (${latest})`;
+    statusEl.textContent = `${market} | ${pair} | ${interval} লাইভ ডেটা যুক্ত`;
+    entryEl.textContent = data.values[0].datetime || new Date().toLocaleTimeString();
+
+    const li = document.createElement("li");
+    li.textContent = `${pair} (${market}) - ${direction} @ ${latest}`;
+    historyEl.prepend(li);
+  } catch (err) {
+    signalEl.textContent = "NO LIVE DATA";
+    statusEl.textContent = "নেটওয়ার্ক বা Worker সংযোগে সমস্যা হয়েছে।";
+  }
 }
 </script>
-</body>
-</html>
+
