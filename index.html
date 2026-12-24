@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QX AI Signal Pro</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1020;color:#fff;font-family:Arial,sans-serif;padding:18px}
+header{text-align:center;padding:18px;color:#55e6c1}
+h1{font-size:25px;margin:5px}
+.card{background:#171f35;border:1px solid #293653;border-radius:14px;padding:18px;margin:14px 0}
+label{display:block;margin:12px 0 6px;color:#aebbd3}
+select,button{width:100%;padding:13px;border-radius:9px;border:0;font-size:16px}
+select{background:#26324d;color:white}
+button{background:#12b886;color:#071b19;font-weight:bold;margin-top:14px}
+.signal{text-align:center;font-size:28px;font-weight:bold;padding:22px;color:#ffd166}
+.small{color:#aebbd3;font-size:13px;line-height:1.6}
+li{padding:8px;border-bottom:1px solid #293653}
+</style>
+</head>
+<body>
+<header>
+<h1>QX AI SIGNAL PRO</h1>
+<div>Signal Dashboard</div>
+</header>
+
+<div class="card">
+<label>Market Type</label>
+<select id="market">
+<option>REAL</option>
+<option>OTC</option>
+</select>
+
+<label>Currency Pair</label>
+<select id="pair">
+<option>EUR/USD</option>
+<option>GBP/USD</option>
+<option>USD/JPY</option>
+<option>EUR/JPY</option>
+</select>
+
+<label>Expiry Time</label>
+<select id="expiry">
+<option>1 Minute</option>
+<option>5 Minutes</option>
+</select>
+
+<div class="signal" id="signal">WAITING</div>
+<div class="small" id="status">লাইভ ডেটা সংযুক্ত নয়। এখনো কোনো যাচাইকৃত সিগন্যাল নেই।</div>
+<button onclick="makeSignal()">Generate Demo Signal</button>
+</div>
+
+<div class="card">
+<h3>Entry Time</h3>
+<div id="entry">--:--:--</div>
+</div>
+
+<div class="card">
+<h3>Signal History</h3>
+<ul id="history"><li>এখনো কোনো সিগন্যাল নেই</li></ul>
+</div>
+
+<div class="card small">
+<strong>সতর্কতা:</strong> এটি প্রাথমিক ডেমো অ্যাপ। লাইভ মার্কেট ডেটা/API যাচাই করে সংযুক্ত না করা পর্যন্ত REAL বা OTC ট্রেডে ব্যবহার করবেন না। লাভের নিশ্চয়তা নেই।
+</div>
+
+<script>
+function makeSignal(){
+document.getElementById('signal').textContent='NO LIVE DATA';
+document.getElementById('status').textContent=
+'বিশ্বস্ত মার্কেট ডেটা পাওয়া যায়নি। তাই CALL বা PUT তৈরি করা হয়নি।';
+document.getElementById('entry').textContent=new Date().toLocaleTimeString();
+}
+</script>
+</body>
+</html>
