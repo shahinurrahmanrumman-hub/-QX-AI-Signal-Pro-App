@@ -1,0 +1,10 @@
+{
+  "appName": "QX AI Signal Pro",
+  "appId": "com.qxaisignalpro.app",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "apkName": "QX-AI-Signal-Pro",
+  "orientation": "portrait",
+  "backgroundColor": "#0f1115",
+  "offlinePage": true
+}
