@@ -49,15 +49,15 @@ li{padding:8px;border-bottom:1px solid #293653}
 </select>
 
 <div class="signal" id="signal">WAITING</div>
-<div class="small" id="status">লাইভ ডেটা যাচাই করা হচ্ছে না। Generate চাপলে Worker API থেকে ডেটা আনার চেষ্টা হবে।</div>
+<div class="small" id="status">Generate চাপলে Worker API থেকে মার্কেট ডেটা আনার চেষ্টা হবে।</div>
 <button id="generateBtn" type="button" onclick="makeSignal()">Analyze Market Data</button>
 <div class="small">নোট: এই সংস্করণে সর্বশেষ দুইটি ক্যান্ডেলের Close তুলনা করা হয়। এটি AI prediction নয় এবং ট্রেডের নিশ্চয়তা দেয় না।</div>
 </div>
 
 <div class="card">
-<h3>Entry Time (Bangladesh)</h3>
+<h3>Signal Generated Time (Phone Time)</h3>
 <div id="entry">--</div>
-<div class="small">সময় Asia/Dhaka (UTC+6) অনুযায়ী দেখানো হবে।</div>
+<div class="small">আপনার Android ফোনের Date & Time এবং Time Zone অনুযায়ী দেখানো হবে।</div>
 </div>
 
 <div class="card">
@@ -66,33 +66,15 @@ li{padding:8px;border-bottom:1px solid #293653}
 </div>
 
 <div class="card small">
-<strong>সতর্কতা:</strong> API থেকে পাওয়া ডেটা সত্যিকারের REAL বা OTC feed কি না তা আলাদাভাবে যাচাই করতে হবে। OTC ডেটা Worker/API সমর্থন না করলে OTC নির্বাচন করলেও OTC সিগন্যাল পাওয়া যাবে না। লাভের নিশ্চয়তা নেই।
+<strong>সতর্কতা:</strong> API-এর ডেটা সত্যিকারের REAL বা OTC feed কি না আলাদাভাবে যাচাই করুন। Worker/API OTC সমর্থন না করলে OTC নির্বাচন করলেও OTC ডেটা পাওয়া যাবে না। এটি শুধু দুইটি ক্যান্ডেলের Close তুলনা করে; AI prediction বা লাভের নিশ্চয়তা নয়।
 </div>
 
 <script>
 const WORKER_URL = "https://wild-limit-8041.shahinurrahmanrumman.workers.dev";
 
-function formatDhakaTime(raw) {
-  let date;
-
-  if (raw) {
-    let value = String(raw).trim();
-
-    // API-র datetime যদি timezone ছাড়া "YYYY-MM-DD HH:mm:ss" হয়,
-    // এই কোড সেটিকে UTC ধরে বাংলাদেশ সময় (+6) এ রূপান্তর করে।
-    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$/.test(value)) {
-      value = value.replace(" ", "T") + "Z";
-    }
-
-    date = new Date(value);
-  }
-
-  if (!date || Number.isNaN(date.getTime())) {
-    date = new Date();
-  }
-
+function formatPhoneTime(date = new Date()) {
+  // Uses the Android phone/browser's local timezone and clock.
   return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Dhaka",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -120,7 +102,7 @@ async function makeSignal() {
   button.disabled = true;
 
   try {
-    const url = `${WORKER_URL}/?symbol=${encodeURIComponent(pair)}&interval=${encodeURIComponent(interval)}`;
+    const url = `${WORKER_URL}/?symbol=${encodeURIComponent(pair)}&interval=${encodeURIComponent(interval)}&market=${encodeURIComponent(market)}`;
     const res = await fetch(url, { cache: "no-store" });
 
     if (!res.ok) {
@@ -154,7 +136,7 @@ async function makeSignal() {
       statusEl.textContent = `${market} | ${pair} | ${interval} — সর্বশেষ দুই ক্যান্ডেলের Close তুলনা করে দিক দেখানো হয়েছে; এটি নিশ্চিত পূর্বাভাস নয়।`;
     }
 
-    const entryTime = formatDhakaTime(data.values[0].datetime);
+    const entryTime = formatPhoneTime(new Date());
     entryEl.textContent = entryTime;
 
     if (historyEl.querySelector("li")?.textContent === "এখনো কোনো সিগন্যাল নেই") {
