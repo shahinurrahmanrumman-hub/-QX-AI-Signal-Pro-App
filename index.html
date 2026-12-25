@@ -14,9 +14,11 @@ label{display:block;margin:12px 0 6px;color:#aebbd3}
 select,button{width:100%;padding:13px;border-radius:9px;border:0;font-size:16px}
 select{background:#26324d;color:white}
 button{background:#12b886;color:#071b19;font-weight:bold;margin-top:14px}
+button:disabled{opacity:.6}
 .signal{text-align:center;font-size:28px;font-weight:bold;padding:22px;color:#ffd166}
 .small{color:#aebbd3;font-size:13px;line-height:1.6}
 li{padding:8px;border-bottom:1px solid #293653}
+#entry{font-size:18px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -26,13 +28,13 @@ li{padding:8px;border-bottom:1px solid #293653}
 </header>
 
 <div class="card">
-<label>Market Type</label>
+<label for="market">Market Type</label>
 <select id="market">
-<option>REAL</option>
-<option>OTC</option>
+<option value="REAL">REAL</option>
+<option value="OTC">OTC</option>
 </select>
 
-<label>Currency Pair</label>
+<label for="pair">Currency Pair</label>
 <select id="pair">
 <option>EUR/USD</option>
 <option>GBP/USD</option>
@@ -40,20 +42,22 @@ li{padding:8px;border-bottom:1px solid #293653}
 <option>EUR/JPY</option>
 </select>
 
-<label>Expiry Time</label>
+<label for="expiry">Expiry Time</label>
 <select id="expiry">
 <option>1 Minute</option>
 <option>5 Minutes</option>
 </select>
 
 <div class="signal" id="signal">WAITING</div>
-<div class="small" id="status">লাইভ ডেটা সংযুক্ত নয়। এখনো কোনো যাচাইকৃত সিগন্যাল নেই।</div>
-<button onclick="makeSignal()">Generate Demo Signal</button>
+<div class="small" id="status">লাইভ ডেটা যাচাই করা হচ্ছে না। Generate চাপলে Worker API থেকে ডেটা আনার চেষ্টা হবে।</div>
+<button id="generateBtn" type="button" onclick="makeSignal()">Analyze Market Data</button>
+<div class="small">নোট: এই সংস্করণে সর্বশেষ দুইটি ক্যান্ডেলের Close তুলনা করা হয়। এটি AI prediction নয় এবং ট্রেডের নিশ্চয়তা দেয় না।</div>
 </div>
 
 <div class="card">
-<h3>Entry Time</h3>
-<div id="entry">--:--:--</div>
+<h3>Entry Time (Bangladesh)</h3>
+<div id="entry">--</div>
+<div class="small">সময় Asia/Dhaka (UTC+6) অনুযায়ী দেখানো হবে।</div>
 </div>
 
 <div class="card">
@@ -62,53 +66,113 @@ li{padding:8px;border-bottom:1px solid #293653}
 </div>
 
 <div class="card small">
-<strong>সতর্কতা:</strong> এটি প্রাথমিক ডেমো অ্যাপ। লাইভ মার্কেট ডেটা/API যাচাই করে সংযুক্ত না করা পর্যন্ত REAL বা OTC ট্রেডে ব্যবহার করবেন না। লাভের নিশ্চয়তা নেই।
+<strong>সতর্কতা:</strong> API থেকে পাওয়া ডেটা সত্যিকারের REAL বা OTC feed কি না তা আলাদাভাবে যাচাই করতে হবে। OTC ডেটা Worker/API সমর্থন না করলে OTC নির্বাচন করলেও OTC সিগন্যাল পাওয়া যাবে না। লাভের নিশ্চয়তা নেই।
 </div>
 
 <script>
 const WORKER_URL = "https://wild-limit-8041.shahinurrahmanrumman.workers.dev";
 
+function formatDhakaTime(raw) {
+  let date;
+
+  if (raw) {
+    let value = String(raw).trim();
+
+    // API-র datetime যদি timezone ছাড়া "YYYY-MM-DD HH:mm:ss" হয়,
+    // এই কোড সেটিকে UTC ধরে বাংলাদেশ সময় (+6) এ রূপান্তর করে।
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$/.test(value)) {
+      value = value.replace(" ", "T") + "Z";
+    }
+
+    date = new Date(value);
+  }
+
+  if (!date || Number.isNaN(date.getTime())) {
+    date = new Date();
+  }
+
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true
+  }).format(date);
+}
+
 async function makeSignal() {
-    const market = document.getElementById("market").value;
+  const market = document.getElementById("market").value;
   const pair = document.getElementById("pair").value;
   const expiry = document.getElementById("expiry").value;
   const interval = expiry.includes("5") ? "5min" : "1min";
-
 
   const signalEl = document.getElementById("signal");
   const statusEl = document.getElementById("status");
   const entryEl = document.getElementById("entry");
   const historyEl = document.getElementById("history");
+  const button = document.getElementById("generateBtn");
 
   signalEl.textContent = "LOADING...";
-  statusEl.textContent = "লাইভ ডেটা আনা হচ্ছে...";
+  statusEl.textContent = "Worker API থেকে মার্কেট ডেটা আনা হচ্ছে...";
+  button.disabled = true;
 
   try {
-    const url = `${WORKER_URL}/?symbol=${encodeURIComponent(pair)}&interval=${interval}`;
-    const res = await fetch(url);
+    const url = `${WORKER_URL}/?symbol=${encodeURIComponent(pair)}&interval=${encodeURIComponent(interval)}`;
+    const res = await fetch(url, { cache: "no-store" });
+
+    if (!res.ok) {
+      throw new Error(`API HTTP ${res.status}`);
+    }
+
     const data = await res.json();
 
-    if (!data || data.status === "error" || !Array.isArray(data.values) || data.values.length < 2) {
+    if (!data || data.status === "error" ||
+        !Array.isArray(data.values) || data.values.length < 2) {
       signalEl.textContent = "NO LIVE DATA";
-      statusEl.textContent = "বিশ্বস্ত মার্কেট ডেটা পাওয়া যায়নি। তাই CALL বা PUT তৈরি করা হয়নি।";
+      statusEl.textContent = "যাচাই করার মতো পর্যাপ্ত মার্কেট ডেটা পাওয়া যায়নি। কোনো সিগন্যাল তৈরি করা হয়নি।";
       return;
     }
 
-    const latest = parseFloat(data.values[0].close);
-    const prev = parseFloat(data.values[1].close);
-    const direction = latest >= prev ? "CALL" : "PUT";
+    const latest = Number(data.values[0].close);
+    const previous = Number(data.values[1].close);
 
-    signalEl.textContent = `${direction} (${latest})`;
-    statusEl.textContent = `${market} | ${pair} | ${interval} লাইভ ডেটা যুক্ত`;
-    entryEl.textContent = data.values[0].datetime || new Date().toLocaleTimeString();
+    if (!Number.isFinite(latest) || !Number.isFinite(previous)) {
+      signalEl.textContent = "NO LIVE DATA";
+      statusEl.textContent = "API-র Close price সঠিক নয়। কোনো সিগন্যাল তৈরি করা হয়নি।";
+      return;
+    }
+
+    if (latest === previous) {
+      signalEl.textContent = "WAIT";
+      statusEl.textContent = `${market} | ${pair} | ${interval} — দুই ক্যান্ডেলের Close একই; অপেক্ষা করুন।`;
+    } else {
+      const direction = latest > previous ? "CALL" : "PUT";
+      signalEl.textContent = `${direction} (${latest})`;
+      statusEl.textContent = `${market} | ${pair} | ${interval} — সর্বশেষ দুই ক্যান্ডেলের Close তুলনা করে দিক দেখানো হয়েছে; এটি নিশ্চিত পূর্বাভাস নয়।`;
+    }
+
+    const entryTime = formatDhakaTime(data.values[0].datetime);
+    entryEl.textContent = entryTime;
+
+    if (historyEl.querySelector("li")?.textContent === "এখনো কোনো সিগন্যাল নেই") {
+      historyEl.innerHTML = "";
+    }
 
     const li = document.createElement("li");
-    li.textContent = `${pair} (${market}) - ${direction} @ ${latest}`;
+    li.textContent = `${entryTime} | ${pair} (${market}) | ${signalEl.textContent}`;
     historyEl.prepend(li);
+
   } catch (err) {
     signalEl.textContent = "NO LIVE DATA";
-    statusEl.textContent = "নেটওয়ার্ক বা Worker সংযোগে সমস্যা হয়েছে।";
+    statusEl.textContent = "Worker/API বা নেটওয়ার্কে সমস্যা হয়েছে। সংযোগ ঠিক না হওয়া পর্যন্ত ট্রেড করবেন না।";
+    console.error(err);
+  } finally {
+    button.disabled = false;
   }
 }
 </script>
-
+</body>
+</html>
